@@ -1,0 +1,6 @@
+streamlit
+requests
+pandas
+psycopg2-binary
+plotly
+google-generativeai
