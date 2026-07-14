@@ -1,16 +1,20 @@
 """
 Google Gemini-powered sentiment + category classification.
-Free-tier Gemini API (gemini-2.0-flash) — no local LLM server needed,
-so this runs anywhere, including Streamlit Community Cloud.
+Uses the current official Google Gen AI SDK (google-genai) — the older
+google-generativeai package is deprecated and does not reliably support
+the newer "AQ." format API keys.
 """
 
 import os
 import json
 
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 import streamlit as st
 
-MODEL_NAME = "gemini-2.0-flash"
+# gemini-3.1-flash-lite: current-generation, cost-efficient, GA model
+# with no announced shutdown date (as of mid-2026).
+MODEL_NAME = "gemini-3.1-flash-lite"
 
 PROMPT_TEMPLATE = """You are a strict JSON classifier for brand-monitoring software. \
 Analyze this text mentioning a brand/keyword and return ONLY valid JSON, nothing else, no explanation, no markdown fences.
@@ -21,7 +25,7 @@ Return JSON in exactly this format:
 {{"sentiment": "positive" | "negative" | "neutral", "category": "praise" | "complaint" | "question" | "news" | "irrelevant"}}
 """
 
-_configured = False
+_client = None
 
 
 def _get_api_key() -> str:
@@ -37,11 +41,11 @@ def _get_api_key() -> str:
         )
 
 
-def _ensure_configured():
-    global _configured
-    if not _configured:
-        genai.configure(api_key=_get_api_key())
-        _configured = True
+def _get_client() -> "genai.Client":
+    global _client
+    if _client is None:
+        _client = genai.Client(api_key=_get_api_key())
+    return _client
 
 
 def analyze(text: str) -> dict:
@@ -49,12 +53,14 @@ def analyze(text: str) -> dict:
     prompt = PROMPT_TEMPLATE.format(text=text[:800])
 
     try:
-        _ensure_configured()
-        model = genai.GenerativeModel(
-            MODEL_NAME,
-            generation_config={"response_mime_type": "application/json"},
+        client = _get_client()
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+            ),
         )
-        response = model.generate_content(prompt)
         raw = response.text
         parsed = json.loads(raw)
         sentiment = parsed.get("sentiment", "neutral")
@@ -64,5 +70,8 @@ def analyze(text: str) -> dict:
         if category not in ("praise", "complaint", "question", "news", "irrelevant"):
             category = "news"
         return {"sentiment": sentiment, "category": category}
-    except Exception:
+    except Exception as e:
+        # Surface the real reason in Streamlit Cloud logs instead of
+        # swallowing it completely, while still keeping the app running.
+        print(f"[ai_processor] Gemini call failed: {e}")
         return {"sentiment": "unknown", "category": "unknown"}
