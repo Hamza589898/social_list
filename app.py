@@ -188,7 +188,7 @@ with st.sidebar:
         st.caption("No keywords tracked yet.")
 
     st.divider()
-    st.caption("Data sources: NewsAPI · Sentiment engine: Google Gemini (gemini-2.0-flash)")
+    st.caption("Data sources: NewsAPI · Sentiment engine: Google Gemini (gemini-3.1-flash-lite)")
 
 # ----------------------------------------------------------------------
 # Fetch pipeline
