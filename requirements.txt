@@ -3,4 +3,4 @@ requests
 pandas
 psycopg2-binary
 plotly
-google-generativeai
+google-genai
